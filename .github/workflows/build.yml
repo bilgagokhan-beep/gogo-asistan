@@ -1,0 +1,48 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Projeyi hazirla
+        run: |
+          mkdir work && cd work
+          for z in ../*.zip; do unzip -oq "$z"; done
+          cd ..
+          if [ -f work/gogo-project.zip ]; then
+            mkdir proj && unzip -q work/gogo-project.zip -d proj
+          else
+            mv work proj
+          fi
+          ls proj
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: APK derle
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+
+      - name: APK adini degistir
+        run: cp proj/app/build/outputs/apk/debug/app-debug.apk GOGO.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: GOGO build ${{ github.run_number }}
+          files: GOGO.apk
